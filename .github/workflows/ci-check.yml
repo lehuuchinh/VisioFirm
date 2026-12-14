@@ -12,8 +12,8 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
       - run: pip install "ruff==0.17.6"
-      - run: ruff check --output-format=github --extend-exclude ci-check .
-      - run: ruff format --check --diff --exclude ci-check .
+      - run: ruff check --output-format=github visiofirm tests tools setup.py
+      - run: ruff format --check --diff visiofirm tests tools setup.py
   suite:
     strategy:
       fail-fast: false
