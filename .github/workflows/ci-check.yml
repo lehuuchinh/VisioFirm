@@ -1,0 +1,65 @@
+name: check
+on:
+  push:
+    branches: ['check/**']
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12' }
+      - run: pip install "ruff==0.17.6"
+      - run: ruff check --output-format=github --extend-exclude ci-check .
+      - run: ruff format --check --diff --exclude ci-check .
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: setup.py }
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+  old:
+    name: new tests on the old code
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: setup.py }
+      - run: pip install -e ".[dev]"
+      - run: git checkout 291928e -- visiofirm
+      - run: pytest -q tests/test_import_fidelity.py tests/test_import_regressions.py tests/test_export_fidelity.py
+        continue-on-error: true
+  breaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: setup.py }
+      - run: pip install -e ".[dev]"
+      - run: python ci-check/breaks.py
+  real:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: setup.py }
+      - run: pip install -e ".[dev]"
+      - run: if [ -f ci-check/real.py ]; then curl -sSfLo /tmp/a.zip http://images.cocodataset.org/annotations/annotations_trainval2017.zip && mkdir /tmp/coco && unzip -q /tmp/a.zip -d /tmp/coco; fi
+      - run: if [ -f ci-check/real.py ]; then python ci-check/real.py /tmp/coco/annotations; fi
+      - run: git checkout 291928e -- visiofirm
+      - run: if [ -f ci-check/real.py ]; then python ci-check/real.py /tmp/coco/annotations; fi
+        continue-on-error: true
